@@ -1,5 +1,5 @@
 import { it } from 'vitest';
-import { newGame } from './helpers';
+import { newGame } from '../tests/helpers';
 import { advance } from '../src/sim/engine';
 import { fmtM } from '../src/sim/finance';
 import { allMetrics } from '../src/sim/analytics';

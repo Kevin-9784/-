@@ -28,8 +28,7 @@ import { addNews } from './news';
 import { acType } from './perf';
 
 export const STEP_MIN = 5;
-let marketsVer = -1;
-let marketsHour = -1;
+const marketsVer = new WeakMap<GameState, { ver: number; hour: number }>();
 
 export function advance(s: GameState, minutes: number): void {
   ensureRegistry(s);
@@ -49,8 +48,9 @@ function tick(s: GameState): void {
     daily(s, day);
   }
   const ver = (s as unknown as { _netVer?: number })._netVer ?? 0;
-  if (ver !== marketsVer && hour !== marketsHour) {
-    computeMarkets(s); marketsVer = ver; marketsHour = hour;
+  const mv = marketsVer.get(s);
+  if (!mv || ver !== mv.ver) {
+    computeMarkets(s); marketsVer.set(s, { ver, hour });
     generateFlights(s);
   }
   updateFlights(s);
@@ -148,7 +148,7 @@ function daily(s: GameState, day: number): void {
   if (s.time - s.advisor.lastRun > 3 * DAY) runAdvisor(s, (day % 7) === 0);
   checkPlayerSolvency(s);
   computeMarkets(s);
-  marketsVer = (s as unknown as { _netVer?: number })._netVer ?? 0;
+  marketsVer.set(s, { ver: (s as unknown as { _netVer?: number })._netVer ?? 0, hour: Math.floor(s.time / HOUR) });
   generateFlights(s);
 }
 

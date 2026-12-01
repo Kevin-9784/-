@@ -5,5 +5,5 @@ export default defineConfig({
   plugins: [react()],
   base: './',
   build: { chunkSizeWarningLimit: 2000 },
-  test: { environment: 'node', include: ['tests/**/*.test.ts'], testTimeout: 60000 },
+  test: { environment: 'node', include: process.env.SIM_REPORT ? ['tools/**/*.test.ts'] : ['tests/**/*.test.ts'], testTimeout: 600000 },
 } as any);

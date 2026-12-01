@@ -22,7 +22,7 @@ export default function MapPage() {
       <MapView layers={layers} selection={sel} onSelect={setSel} focus={focus} />
       <div className="map-ui">
         <Panel>
-          <AirportPicker value="" width={244} placeholder="Find airport, city, country…" onChange={(id) => { setSel({ kind: 'airport', id }); setFocus({ id, n: Date.now() }); }} />
+          <AirportPicker value="" width={294} placeholder="Find airport, city, country…" onChange={(id) => { setSel({ kind: 'airport', id }); setFocus({ id, n: Date.now() }); }} />
         </Panel>
         <Panel title="Layers">
           <div className="col" style={{ gap: 5 }}>

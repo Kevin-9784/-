@@ -48,10 +48,10 @@ export function makeExecutive(s: GameState, role: ExecRole, skill?: number): Exe
 }
 export function execCandidates(s: GameState, role: ExecRole): Executive[] {
   // deterministic per week so the list doesn't change on every render
-  const saved = s.rng;
+  const saved = s.rng, savedId = s.nextId;
   s.rng = (Math.floor(s.time / (7 * DAY)) * 7919 + role.charCodeAt(1) * 104729) | 0;
   const list = [0, 1, 2].map(() => makeExecutive(s, role));
-  s.rng = saved;
+  s.rng = saved; s.nextId = savedId;
   return list;
 }
 
