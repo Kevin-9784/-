@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Apex GP · GUI preview</title>
+<style>
+  html, body { margin: 0; overflow: hidden; }
+  #stage { position: relative; overflow: hidden;
+    background: linear-gradient(180deg, #8fb3d6 0%, #b9cfe3 45%, #5d7a4a 46%, #4a4d52 70%, #3c3e42 100%); }
+  #stage.surface { background: #1c1e24; }
+  .n { position: absolute; box-sizing: border-box; }
+  .t { position: absolute; inset: 0; display: flex; line-height: 1.05; }
+</style>
+</head>
+<body>
+<!--
+  Dev tool: draws the GUI trees dumped by `APEX_GUI_DUMP=1 lune run roblox/tests/smoke`
+  (Frames, labels, buttons, UICorner/UIStroke/UIListLayout/UIPadding/UIScale).
+  ?file=.out/gui_hud.json&w=1280&h=720
+-->
+<div id="stage"></div>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const data = await (await fetch(q.get('file'))).json();
+  const stage = document.getElementById('stage');
+  let W = +(q.get('w') || 1280), H = +(q.get('h') || 720);
+  if (data.surface) { [W, H] = data.surface; stage.classList.add('surface'); }
+  stage.style.width = W + 'px';
+  stage.style.height = H + 'px';
+  const rgba = (c, t = 0) => `rgba(${c[0]},${c[1]},${c[2]},${1 - t})`;
+  const FONTS = {
+    GothamBlack: ['Arial Black, Arial, sans-serif', 900],
+    GothamBold: ['Arial, Helvetica, sans-serif', 700],
+    GothamMedium: ['Arial, Helvetica, sans-serif', 500],
+    RobotoMono: ['DejaVu Sans Mono, monospace', 500],
+  };
+  const isGui = (k) => k.pos !== undefined;
+  // Lune's JSON encoder writes empty arrays as {}
+  const kidsOf = (node) => (Array.isArray(node.kids) ? node.kids : []);
+  const mod = (node, cls) => kidsOf(node).find((k) => k.c === cls);
+
+  function renderKids(node, el, w, h) {
+    const pad = mod(node, 'UIPadding');
+    let ox = 0, oy = 0;
+    if (pad) { ox = pad.p[2]; oy = pad.p[0]; w -= pad.p[2] + pad.p[3]; h -= pad.p[0] + pad.p[1]; }
+    const list = mod(node, 'UIListLayout');
+    const kids = kidsOf(node).filter((k) => isGui(k) && k.vis !== false);
+    if (list) {
+      kids.sort((a, b) => a.lo - b.lo);
+      let cur = 0;
+      const vertical = list.dir === 'Vertical';
+      const gap = list.pad[0] * (vertical ? h : w) + list.pad[1];
+      for (const k of kids) {
+        const kw = k.size[0] * w + k.size[1], kh = k.size[2] * h + k.size[3];
+        let x, y;
+        if (vertical) {
+          y = cur; cur += kh + gap;
+          x = list.ha === 'Center' ? (w - kw) / 2 : list.ha === 'Right' ? w - kw : 0;
+        } else { x = cur; cur += kw + gap; y = 0; }
+        render(k, el, w, h, ox + x, oy + y);
+      }
+    } else {
+      for (const k of kids) render(k, el, w, h, null, null, ox, oy);
+    }
+  }
+
+  function render(node, parent, pw, ph, lx, ly, ox = 0, oy = 0) {
+    const w = node.size[0] * pw + node.size[1];
+    const h = node.size[2] * ph + node.size[3];
+    let x, y;
+    if (lx != null) { x = lx; y = ly; } else {
+      x = ox + node.pos[0] * pw + node.pos[1] - node.ap[0] * w;
+      y = oy + node.pos[2] * ph + node.pos[3] - node.ap[1] * h;
+    }
+    const el = document.createElement('div');
+    el.className = 'n';
+    Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', zIndex: node.z });
+    if (node.bgt < 1) el.style.background = rgba(node.bg, node.bgt);
+    if (node.rot) el.style.transform = `rotate(${node.rot}deg)`;
+    const corner = mod(node, 'UICorner');
+    if (corner) el.style.borderRadius = Math.min(corner.r[0] * Math.min(w, h) + corner.r[1], Math.min(w, h) / 2) + 'px';
+    const stroke = mod(node, 'UIStroke');
+    if (stroke) el.style.boxShadow = `0 0 0 ${stroke.th}px ${rgba(stroke.color, stroke.t)}`;
+    if (node.text !== undefined && node.text !== '') {
+      const t = document.createElement('div');
+      t.className = 't';
+      const tp = mod(node, 'UIPadding'); // padding insets the text too
+      if (tp) Object.assign(t.style, { top: tp.p[0] + 'px', bottom: tp.p[1] + 'px', left: tp.p[2] + 'px', right: tp.p[3] + 'px' });
+      const [fam, weight] = FONTS[node.font] || FONTS.GothamMedium;
+      let size = node.ts;
+      if (node.scaled) size = h * 0.8;
+      Object.assign(t.style, {
+        fontFamily: fam, fontWeight: weight, fontSize: size + 'px', color: rgba(node.tc, node.tt),
+        justifyContent: { Left: 'flex-start', Right: 'flex-end', Center: 'center' }[node.xa],
+        alignItems: { Top: 'flex-start', Bottom: 'flex-end', Center: 'center' }[node.ya],
+        textAlign: node.xa.toLowerCase(),
+        whiteSpace: node.wrap ? 'normal' : 'nowrap',
+      });
+      t.textContent = node.text;
+      el.appendChild(t);
+    }
+    parent.appendChild(el);
+    renderKids(node, el, w, h);
+  }
+
+  // ScreenGuis stack by DisplayOrder (ties keep their child order)
+  const screens = data.screens.map((s, i) => [s, i])
+    .sort((a, b) => (a[0].order || 0) - (b[0].order || 0) || a[1] - b[1]).map((p) => p[0]);
+  for (const screen of screens) {
+    if (screen.enabled === false) continue;
+    const root = document.createElement('div');
+    root.className = 'n';
+    Object.assign(root.style, { left: 0, top: 0, width: W + 'px', height: H + 'px' });
+    const scale = mod(screen, 'UIScale');
+    let sw = W, sh = H;
+    if (scale) {
+      sw = W / scale.s; sh = H / scale.s;
+      Object.assign(root.style, { width: sw + 'px', height: sh + 'px', transform: `scale(${scale.s})`, transformOrigin: '0 0' });
+    }
+    stage.appendChild(root);
+    renderKids(screen, root, sw, sh);
+  }
+  window.ready = true;
+})();
+</script>
+</body>
+</html>

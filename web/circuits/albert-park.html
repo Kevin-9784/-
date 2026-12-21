@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Albert Park · Apex GP</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/examples/jsm/" } }
+  </script>
+</head>
+<body class="circuit" data-track="albert-park">
+  <canvas id="view"></canvas>
+  <div id="hud"></div>
+
+  <div id="loading" class="overlay">
+    <div class="panel loading-panel">
+      <div class="brand">APEX <span>GP</span></div>
+      <h2>Albert Park</h2>
+      <div class="bar"><i></i></div>
+      <div class="status">Loading…</div>
+    </div>
+  </div>
+
+  <div id="intro" class="overlay hidden">
+    <div class="panel intro-panel">
+      <div class="brand">APEX <span>GP</span> · Practice</div>
+      <h1 class="title"></h1>
+      <p class="sub"></p>
+      <p class="best"></p>
+      <div class="controls-help">
+        <div><kbd>W</kbd><kbd>↑</kbd> Throttle</div>
+        <div><kbd>S</kbd><kbd>↓</kbd> Brake / reverse</div>
+        <div><kbd>A</kbd><kbd>D</kbd><kbd>←</kbd><kbd>→</kbd> Steer</div>
+        <div><kbd>E</kbd><kbd>Q</kbd> Gear up / down</div>
+        <div><kbd>C</kbd> Camera</div>
+        <div><kbd>R</kbd> Back on track</div>
+        <div><kbd>G</kbd> Ghost on/off</div>
+        <div><kbd>Esc</kbd> Pause</div>
+      </div>
+      <p class="pad-note">Gamepad: RT throttle · LT brake · left stick steer · RB/LB gears · Y camera</p>
+      <div class="buttons">
+        <button class="start primary">Start session <small>Enter</small></button>
+        <button class="hub">Back to hub</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay hidden">
+    <div class="panel pause-panel">
+      <h2>Paused</h2>
+      <div class="pause-grid">
+        <div>
+          <h3>Assists</h3>
+          <label><input type="checkbox" name="tc"> Traction control</label>
+          <label><input type="checkbox" name="abs"> ABS</label>
+          <label><input type="checkbox" name="autoGear"> Automatic gears</label>
+          <label><input type="checkbox" name="steerAssist"> Steering assist</label>
+          <label><input type="checkbox" name="ghost"> Best-lap ghost</label>
+          <label class="vol">Volume <input type="range" name="volume" min="0" max="1" step="0.05"></label>
+        </div>
+        <div>
+          <h3>Laps</h3>
+          <ul class="laps"></ul>
+        </div>
+      </div>
+      <div class="buttons">
+        <button class="resume primary">Resume</button>
+        <button class="restart">Restart session</button>
+        <button class="hub">Back to hub</button>
+        <button class="clear subtle">Reset best lap</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/pages/circuit.js"></script>
+</body>
+</html>
