@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Model viewer (dev)</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block}#info{position:fixed;left:8px;top:8px;color:#fff;font:12px monospace}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas><div id="info"></div>
+<script type="module">
+// Dev-only viewer: tools/viewer.html?track=spa&s=1100&h=6&back=30
+import * as THREE from 'three';
+import { createRenderer, createEnvironment, fitToWindow } from '../js/engine/renderer.js';
+import { loadGLB, loadJSON, prepareModel, buildTrees } from '../js/engine/assets.js';
+const q = new URLSearchParams(location.search);
+const tid = q.get('track') || 'albert-park';
+const renderer = createRenderer(document.getElementById('c'), { quality: 'high' });
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 30000);
+fitToWindow(renderer, camera);
+const data = await loadJSON(`tracks/${tid}.json`);
+const env = createEnvironment(renderer, scene, data.sky);
+const gltf = await loadGLB(`models/tracks/${tid}.glb`);
+prepareModel(gltf.scene, renderer);
+scene.add(gltf.scene);
+try { const props = await loadGLB('models/props.glb'); scene.add(buildTrees(props.scene, data)); } catch (e) { console.warn(e); }
+let car = null;
+try { car = (await loadGLB('models/car.glb')).scene; prepareModel(car, renderer); scene.add(car); } catch (e) { console.warn(e); }
+window.view = (s, h = 6, back = 30, side = 0, look = 40) => {
+  const n = data.n, i = Math.round(s / data.ds) % n, j = (i + Math.round(look / data.ds)) % n;
+  const k = (i - Math.round(back / data.ds) + n) % n;
+  const tx = data.x[(i + 1) % n] - data.x[i], tz = data.z[(i + 1) % n] - data.z[i];
+  const len = Math.hypot(tx, tz); const lx = tz / len, lz = -tx / len;
+  camera.position.set(data.x[k] + lx * side, data.y[k] + h, data.z[k] + lz * side);
+  camera.lookAt(data.x[j], data.y[j] + 1, data.z[j]);
+  if (car) { car.position.set(data.x[i], data.y[i], data.z[i]); car.rotation.y = Math.atan2(tx, tz); }
+  env.follow(car ? car.position : camera.position);
+  renderer.render(scene, camera);
+};
+window.orbit = (x, y, z, tx, ty, tz) => { camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); env.follow(new THREE.Vector3(tx, ty, tz)); renderer.render(scene, camera); };
+window.data = data; window.env = env; window.renderer = renderer; window.scene = scene; window.THREE = THREE;
+view(+(q.get('s') || 0), +(q.get('h') || 6), +(q.get('back') || 30), +(q.get('side') || 0));
+document.getElementById('info').textContent = tid;
+window.ready = true;
+</script>
+</body>
+</html>

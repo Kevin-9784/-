@@ -1,0 +1,54 @@
+{
+  "name": "ApexGP",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "ApexGP": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "ApexGPServer": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "ApexGPClient": {
+          "$path": "src/client"
+        }
+      }
+    },
+    "Players": {
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": false
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Technology": "ShadowMap",
+        "Brightness": 2.6,
+        "ClockTime": 14.0,
+        "GeographicLatitude": 30.0,
+        "Ambient": [0.27, 0.28, 0.31],
+        "OutdoorAmbient": [0.55, 0.56, 0.59],
+        "EnvironmentDiffuseScale": 0.6,
+        "EnvironmentSpecularScale": 0.6,
+        "ShadowSoftness": 0.2
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.3,
+          "Offset": 0.15,
+          "Haze": 1.2
+        }
+      }
+    }
+  }
+}

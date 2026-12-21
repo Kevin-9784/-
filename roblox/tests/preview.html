@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Apex GP · Roblox part preview</title>
+  <style>html,body{margin:0;height:100%;background:#9fb7cf;overflow:hidden}canvas{display:block}</style>
+  <script type="importmap">{ "imports": { "three": "../../web/vendor/three/build/three.module.js" } }</script>
+</head>
+<body>
+<!--
+  Dev tool: renders the parts dumped by `lune run roblox/tests/dump ...`
+  with three.js (Roblox and three.js share a right-handed, Y-up frame).
+  ?file=.out/spa.json&view=top | grid | s=1200 (metres along the lap) | car | hub
+-->
+<script type="module">
+import * as THREE from 'three';
+
+const params = new URLSearchParams(location.search);
+const data = await (await fetch(params.get('file'))).json();
+const view = params.get('view') || 'grid';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = view !== 'top';
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xa9c3dc);
+scene.fog = view === 'top' ? null : new THREE.Fog(0xb8cbe0, 400, 9000);
+scene.add(new THREE.HemisphereLight(0xdfeaff, 0x556644, 1.3));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+scene.add(sun);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+const sc = sun.shadow.camera;
+sc.left = sc.bottom = -120; sc.right = sc.top = 120; sc.far = 2000;
+
+// wedge: bottom face full, back (+Z) face full, slope from top-back to bottom-front
+function wedgeGeometry() {
+  const v = [
+    [-.5, -.5, -.5], [.5, -.5, -.5], [.5, -.5, .5], [-.5, -.5, .5], [-.5, .5, .5], [.5, .5, .5],
+  ];
+  const tri = [[0, 2, 1], [0, 3, 2], [3, 4, 5], [3, 5, 2], [0, 1, 5], [0, 5, 4], [0, 4, 3], [1, 2, 5]];
+  const pos = [];
+  for (const t of tri) for (const i of t) pos.push(...v[i]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 20).rotateZ(Math.PI / 2); // axis along X like Roblox
+const GEOM = {
+  Block: new THREE.BoxGeometry(1, 1, 1),
+  Wedge: wedgeGeometry(),
+  Cylinder: cyl,
+  Ball: new THREE.SphereGeometry(0.5, 18, 12),
+  Sphere: new THREE.SphereGeometry(0.5, 18, 12),
+};
+const groups = new Map();
+for (const p of data.parts) {
+  if (p.t >= 0.99) continue;
+  let shape = p.s;
+  if (p.m === 'Sphere') shape = 'Sphere';
+  const key = shape + '|' + p.mat + '|' + (p.t > 0 ? 't' : 'o');
+  if (!groups.has(key)) groups.set(key, []);
+  groups.get(key).push(p);
+}
+const m4 = new THREE.Matrix4();
+const s4 = new THREE.Matrix4();
+const col = new THREE.Color();
+const bounds = new THREE.Box3();
+for (const [key, list] of groups) {
+  const [shape, mat, tr] = key.split('|');
+  const material = new THREE.MeshStandardMaterial({
+    roughness: mat === 'Glass' || mat === 'SmoothPlastic' ? 0.45 : 0.85,
+    metalness: mat === 'Metal' || mat === 'DiamondPlate' ? 0.5 : 0.0,
+    transparent: tr === 't' || mat === 'ForceField',
+    opacity: mat === 'ForceField' ? 0.45 : tr === 't' ? 0.6 : 1,
+  });
+  const im = new THREE.InstancedMesh(GEOM[shape] || GEOM.Block, material, list.length);
+  im.castShadow = !['Asphalt', 'Grass', 'Sand'].includes(mat) || shape === 'Sphere';
+  im.receiveShadow = true;
+  list.forEach((p, i) => {
+    const [x, y, z, a, b, c, d, e, f, g, h, k] = p.cf;
+    m4.set(a, b, c, x, d, e, f, y, g, h, k, z, 0, 0, 0, 1);
+    let [sx, sy, sz] = p.size;
+    if (shape === 'Ball') sx = sy = sz = Math.min(sx, sy, sz);
+    if (shape === 'Cylinder') { const dd = Math.min(sy, sz); sy = sz = dd; }
+    s4.makeScale(sx, sy, sz);
+    m4.multiply(s4);
+    im.setMatrixAt(i, m4);
+    col.setRGB(p.c[0] / 255, p.c[1] / 255, p.c[2] / 255, THREE.SRGBColorSpace);
+    if (mat === 'Neon') col.multiplyScalar(1.6);
+    im.setColorAt(i, col);
+    if (shape !== 'Block' || p.size[0] < 1500) bounds.expandByPoint(new THREE.Vector3(x, y, z));
+  });
+  im.instanceMatrix.needsUpdate = true;
+  if (im.instanceColor) im.instanceColor.needsUpdate = true;
+  scene.add(im);
+}
+
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.5, 60000);
+const S = data.S || 1;
+const O = data.origin ? new THREE.Vector3(...data.origin) : new THREE.Vector3();
+const W = (x, y, z) => new THREE.Vector3(x, y, z).multiplyScalar(S).add(O);
+function aim(eye, target) {
+  camera.position.copy(eye);
+  camera.lookAt(target);
+  sun.position.copy(target).add(new THREE.Vector3(300, 600, 200));
+  sun.target.position.copy(target);
+  scene.add(sun.target);
+}
+if (view === 'top') {
+  const c = bounds.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  camera.fov = 40;
+  aim(new THREE.Vector3(c.x, c.y + Math.max(size.x, size.z) * 1.45, c.z + 1), c);
+} else if (view === 'grid' && data.grid) {
+  const [x, y, z, yaw] = data.grid;
+  const fw = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+  aim(W(x - fw.x * 9, y + 3.2, z - fw.z * 9), W(x + fw.x * 30, y, z + fw.z * 30));
+} else if (view.startsWith('s=') && data.track) {
+  const s = +view.slice(2);
+  const tr = data.track;
+  const i = Math.floor(s / data.ds) % tr.length;
+  const j = (i + 6) % tr.length;
+  const back = (i - 3 + tr.length) % tr.length;
+  const [x0, y0, z0] = tr[back];
+  const [x1, y1, z1] = tr[j];
+  const side = +(params.get('side') || 0);
+  const lift = +(params.get('h') || 3.5);
+  const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz);
+  aim(W(x0 + dz / l * side, y0 + lift, z0 - dx / l * side), W(x1, y1 + 1, z1));
+} else if (view === 'car') {
+  camera.fov = 35;
+  const az = +(params.get('az') || 0.7);
+  const el = +(params.get('el') || 0.35);
+  const r = +(params.get('r') || 26);
+  aim(new THREE.Vector3(Math.sin(az) * r, 2 + Math.sin(el) * r, Math.cos(az) * r), new THREE.Vector3(0, 1.5, 0));
+  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x55585e })));
+} else if (view === 'hub') {
+  const az = +(params.get('az') || 0.4);
+  const el = +(params.get('el') || 0.45);
+  const r = +(params.get('r') || 420);
+  const ty = +(params.get('ty') || 0);
+  aim(new THREE.Vector3(Math.sin(az) * r, Math.sin(el) * r, Math.cos(az) * r), new THREE.Vector3(+(params.get('tx') || 0), ty, +(params.get('tz') || 0)));
+}
+camera.updateProjectionMatrix();
+renderer.render(scene, camera);
+window.ready = true;
+</script>
+</body>
+</html>
